@@ -1,73 +1,137 @@
-# Welcome to your Lovable project
+# Zuup Code
 
-## Project info
+Zuup Code is a free online code editor and compiler for learning, experimentation, and quick prototyping. It lets users write, run, and share code directly in the browser without installing a local toolchain.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Features
 
-## How can I edit this code?
+- Run code in the browser with real execution support
+- Multi-language editing experience for Python, JavaScript, TypeScript, Java, C, C++, Go, Rust, and more
+- GitHub sync for saving and tracking project work
+- Shareable code links for read-only viewing
+- Secure login flow through the Zuup authentication gateway
+- Modern React + Vite + Tailwind frontend
 
-There are several ways of editing your application.
+## Tech Stack
 
-**Use Lovable**
+- React 18
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui
+- Supabase
+- React Router
+- Vitest
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Repository Structure
 
-Changes made via Lovable will be committed automatically to this repo.
+```text
+.
+├── api/                  # API-related project files
+├── docs/                 # Documentation and project notes
+├── functions/            # Serverless/function code
+├── public/               # Static assets
+├── src/                  # React application source
+│   ├── components/       # Reusable UI components
+│   ├── content/          # Marketing and site content
+│   ├── contexts/         # React context providers
+│   ├── lib/              # Shared utilities and language definitions
+│   ├── pages/            # App pages and routes
+│   └── ...
+├── supabase/             # Supabase configuration and SQL
+├── .env.example          # Example environment variables
+├── components.json       # shadcn/ui configuration
+├── package.json          # Scripts and dependencies
+├── tailwind.config.ts    # Tailwind config
+├── vite.config.ts        # Vite config
+├── vitest.config.ts      # Vitest config
+├── README.md             # Project documentation
+├── vercel.json           # Vercel deployment config
+└── .gitignore            # Git ignore rules
+```
 
-**Use your preferred IDE**
+## Getting Started
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### Prerequisites
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+- Node.js 18+
+- npm
 
-Follow these steps:
+### Install dependencies
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+```bash
+git clone https://github.com/Jagrit0711/zuup-code.git
+cd zuup-code
+npm install
+```
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+### Environment variables
 
-# Step 3: Install the necessary dependencies.
-npm i
+Copy the example environment file before running the app:
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
+```bash
+cp .env.example .env
+```
+
+The default values in `.env.example` are:
+
+```env
+VITE_SUPABASE_URL=https://auth.zuup.dev
+VITE_SUPABASE_ANON_KEY=zuup_gateway_secret
+VITE_ZUUP_AUTH_URL=https://auth.zuup.dev
+```
+
+### Run locally
+
+```bash
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+The app will typically run at:
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+```text
+http://localhost:5173
+```
 
-**Use GitHub Codespaces**
+## Available Scripts
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+```bash
+npm run dev        # Start the Vite development server
+npm run build      # Build the production bundle
+npm run preview    # Preview the production build locally
+npm run lint       # Run ESLint checks
+npm run test       # Run Vitest tests
+```
 
-## What technologies are used for this project?
+## Production Build
 
-This project is built with:
+```bash
+npm run build
+```
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+This generates the production output in the `dist/` directory.
 
-## How can I deploy this project?
+## Deployment
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+This project is set up for deployment as a frontend app, with Vercel configuration included.
 
-## Can I connect a custom domain to my Lovable project?
+Typical deployment flow:
 
-Yes, you can!
+1. Push the repository to GitHub
+2. Import the repo into Vercel
+3. Add required environment variables from `.env.example`
+4. Deploy the app
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+## Contributing
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+Contributions are welcome. If you want to improve the project:
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Open a pull request with a clear description
+
+## Contact
+
+- Website: https://zuup.dev
+- GitHub: https://github.com/Jagrit0711
+- Email: hello@zuup.dev
