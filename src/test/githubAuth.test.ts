@@ -112,7 +112,7 @@ describe("validateToken / signInWithToken", () => {
 describe("OAuth hand-off", () => {
   it("builds the same-origin login URL", () => {
     expect(buildLoginUrl({ scope: "repo", returnTo: "/editor?p=1" })).toBe("/api/github/login?scope=repo&return=%2Feditor%3Fp%3D1");
-    expect(buildLoginUrl({ returnTo: "/editor" })).toContain("scope=public_repo");
+    expect(buildLoginUrl({ returnTo: "/editor" })).toContain("scope=repo");
   });
 
   it("parses token and error fragments, ignores unrelated ones", () => {

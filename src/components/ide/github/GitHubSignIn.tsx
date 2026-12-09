@@ -12,7 +12,7 @@ const GitHubSignIn = () => {
   const uid = useId();
   const [oauthAvailable, setOauthAvailable] = useState<boolean | null>(null);
   const [usePat, setUsePat] = useState(false);
-  const [scope, setScope] = useState<OAuthScope>("public_repo");
+  const [scope, setScope] = useState<OAuthScope>("repo");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

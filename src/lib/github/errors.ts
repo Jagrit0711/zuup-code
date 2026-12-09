@@ -25,8 +25,8 @@ export class GitHubAuthError extends GitHubError {
 
 /** 403 that is not a rate limit: the token lacks the permission for this operation. */
 export class GitHubPermissionError extends GitHubError {
-  constructor(message = "The GitHub token does not have permission to do that.") {
-    super(message, "forbidden", 403);
+  constructor(message?: string) {
+    super(message || "The GitHub token does not have permission to do that. Re-sign in to GitHub and grant the repo scope (or Contents: write + Administration: write for a fine-grained token).", "forbidden", 403);
     this.name = "GitHubPermissionError";
   }
 }

@@ -196,9 +196,15 @@ export async function signInWithToken(
 /** Builds the same-origin login URL the browser is sent to. */
 export function buildLoginUrl(options: { scope?: OAuthScope; returnTo: string }): string {
   const params = new URLSearchParams();
-  params.set("scope", options.scope ?? "public_repo");
+  params.set("scope", options.scope ?? "repo");
   params.set("return", options.returnTo);
   return `/api/github/login?${params.toString()}`;
+}
+
+/** True when the stored token is allowed to write to the target repository. */
+export function canWriteTarget(auth: GitHubAuth | null, isPrivate: boolean): boolean {
+  if (!auth) return false;
+  return canWriteRepo({ scopes: auth.scopes, kind: auth.kind }, isPrivate);
 }
 
 /** Path + query of the current page, without the hash. Safe fallback "/editor" during SSR. */
