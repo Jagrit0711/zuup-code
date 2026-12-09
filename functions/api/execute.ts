@@ -1,5 +1,4 @@
 const PISTON_API = "https://emkc.org/api/v2/piston/execute";
-const PISTON_AUTH_KEY = "ef4b83cc-396f-423c-80f7-4c12bec1fd2b";
 
 type ExecuteRequestBody = {
   language?: string;
@@ -8,7 +7,11 @@ type ExecuteRequestBody = {
   stdin?: string;
 };
 
-export async function onRequest({ request }: { request: Request }) {
+type ExecuteEnv = {
+  PISTON_API_KEY?: string;
+};
+
+export async function onRequest({ request, env }: { request: Request; env?: ExecuteEnv }) {
   if (request.method !== "POST") {
     return Response.json(
       { message: "Method Not Allowed" },
@@ -31,12 +34,16 @@ export async function onRequest({ request }: { request: Request }) {
       );
     }
 
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (env?.PISTON_API_KEY) {
+      headers.Authorization = env.PISTON_API_KEY;
+    }
+
     const pistonResponse = await fetch(PISTON_API, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: PISTON_AUTH_KEY,
-      },
+      headers,
       body: JSON.stringify({
         language,
         version,

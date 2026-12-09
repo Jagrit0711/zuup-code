@@ -2,7 +2,6 @@
 // This avoids CORS issues since the browser calls our own domain
 
 const PISTON_API = "https://emkc.org/api/v2/piston/execute";
-const PISTON_AUTH_KEY = "ef4b83cc-396f-423c-80f7-4c12bec1fd2b";
 
 interface VercelRequest {
   method?: string;
@@ -45,12 +44,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       pistonPayload.args = args;
     }
 
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    const pistonApiKey = process.env.PISTON_API_KEY;
+    if (pistonApiKey) {
+      headers.Authorization = pistonApiKey;
+    }
+
     const pistonResponse = await fetch(PISTON_API, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: PISTON_AUTH_KEY,
-      },
+      headers,
       body: JSON.stringify(pistonPayload),
     });
 
