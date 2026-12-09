@@ -215,14 +215,14 @@ const LinkRepoForm = ({ sync, fileCount, onLinked }: LinkRepoFormProps) => {
   if (!selected) {
     const exact = OWNER_REPO.test(query.trim()) && !repos.some((r) => r.fullName.toLowerCase() === query.trim().toLowerCase());
     return (
-      <div className="space-y-2.5">
-        <div>
+      <div className="space-y-2.5 min-w-0 w-full">
+        <div className="min-w-0 w-full">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your repositories or type owner/name"
             aria-label="Search repositories"
-            className={inputClass}
+            className={`${inputClass} box-border w-full max-w-full`}
             autoFocus
           />
         </div>
