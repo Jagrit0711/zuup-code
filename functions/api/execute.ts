@@ -106,7 +106,7 @@ const WANDBOX_COMPILERS: Record<string, string> = {
   scala: "scala-3.5.1",
   haskell: "ghc-9.10.1",
   elixir: "elixir-1.17.3",
-  nim: "nim-2.4.2",
+  nim: "nim-2.2.12",
 };
 
 function normalizeLanguage(language: string): string {
@@ -293,8 +293,10 @@ async function runWandbox(
   const hasExitStatus = res.status !== undefined && res.status !== null && String(res.status) !== "";
   const parsedCode = hasExitStatus ? Number(res.status) : null;
   const exitCode = parsedCode !== null && Number.isFinite(parsedCode) ? parsedCode : null;
+  const failedAtCompile =
+    Boolean(compilerErr) && !stdout && !stderr && (!hasExitStatus || (exitCode !== null && exitCode !== 0));
 
-  if (compilerErr && !stdout && !stderr && !hasExitStatus) {
+  if (failedAtCompile) {
     return {
       language,
       version,
@@ -303,17 +305,19 @@ async function runWandbox(
         stdout: compilerOut,
         stderr: compilerErr,
         output: joinStreams(compilerOut, compilerErr),
-        code: 1,
+        code: exitCode && exitCode !== 0 ? exitCode : 1,
         signal: null,
       },
     };
   }
 
+  const suppressCompilerChatter = langKey === "nim" && exitCode === 0 && /\[SuccessX\]/.test(compilerErr);
+
   return {
     language,
     version,
     runner: "wandbox",
-    ...(compilerOut || compilerErr
+    ...((compilerOut || compilerErr) && !suppressCompilerChatter
       ? {
           compile: {
             stdout: compilerOut,
@@ -329,7 +333,7 @@ async function runWandbox(
       stderr,
       output: joinStreams(stdout, stderr),
       code: exitCode ?? (res.signal ? null : 0),
-      signal: res.signal ?? null,
+      signal: res.signal || null,
       wall_time: Date.now() - startedAt,
     },
   };
