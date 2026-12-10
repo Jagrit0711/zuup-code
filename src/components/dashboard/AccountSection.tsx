@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { updateProfile, type Profile } from "@/lib/profile";
+import { AUTH_ACCOUNT_URL, SUPPORT_DESK_URL } from "@/content/site";
 
 interface AccountSectionProps {
   user: User | null;
@@ -212,6 +213,20 @@ export function AccountSection({
               {projectCount === 1 ? "1 project" : `${projectCount} projects`},{" "}
               {fileCount === 1 ? "1 file" : `${fileCount} files`}
             </span>
+          </div>
+        </Row>
+
+        <Row
+          title="Zuup Identity &amp; Support"
+          description="Manage your Zuup Citizen ID Card, Passkeys, Aadhaar KYC, or raise a support ticket."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <a href={AUTH_ACCOUNT_URL} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
+              My Zuup Account &amp; ID Card
+            </a>
+            <a href={SUPPORT_DESK_URL} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
+              RaiseATicket Support
+            </a>
           </div>
         </Row>
 

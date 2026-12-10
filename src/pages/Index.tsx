@@ -64,6 +64,10 @@ import {
 } from "@/lib/workspace";
 import { DEFAULT_EDITOR_SETTINGS, updateEditorSettings, useEditorSettings } from "@/lib/editorSettings";
 import { RUN_MESSAGES, executeCode } from "@/lib/pistonApi";
+import { runJavaScriptLocally } from "@/lib/localJsRunner";
+import { formatSourceCode } from "@/lib/formatCode";
+import { previewKindForFile } from "@/lib/previewBundle";
+import { getStarterPack, materializeStarterFiles, type StarterPack } from "@/lib/starters";
 import { runResultToLines, runStartLine, type RunLine } from "@/lib/run/format";
 import type { Problem } from "@/lib/run/problems";
 import { loadSharedCode, loadSharedProject, clearUrlParams } from "@/lib/sharing";
@@ -523,15 +527,43 @@ const Index = () => {
 
   // Open New Project modal when navigated from Dashboard with ?new=true
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitFileId, setSplitFileId] = useState<string>("");
+  const [zenMode, setZenMode] = useState(false);
+  const [previewDismissed, setPreviewDismissed] = useState(false);
+
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setNewProjectOpen(true);
-      // Clean the URL param
       const next = new URLSearchParams(searchParams);
       next.delete("new");
       setSearchParams(next, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    const starterParam = searchParams.get("starter");
+    if (starterParam) {
+      const pack = getStarterPack(starterParam);
+      if (pack) {
+        const starterFiles = materializeStarterFiles(pack);
+        const first = starterFiles[0];
+        loadedProjectIdRef.current = null;
+        setCloudProject(null);
+        commitWorkspace({
+          files: starterFiles,
+          folders: foldersOf(starterFiles),
+          activeFileId: first?.id ?? "",
+          openTabIds: first ? [first.id] : [],
+        });
+        setProjectName(pack.title);
+        projectNameRef.current = pack.title;
+        setHasUnsavedChanges(true);
+        autosaveBlockedRef.current = false;
+        toast.success(`Loaded "${pack.title}"`);
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete("starter");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, commitWorkspace, setCloudProject]);
 
   // UI state
   const runner = useRunController();
@@ -1106,6 +1138,80 @@ const Index = () => {
     [programStdin, executeActiveFile, performCloudSave, runner, revealTerminal]
   );
 
+  const handleFormat = useCallback(() => {
+    const file = wsRef.current.files.find((f) => f.id === wsRef.current.activeFileId);
+    if (!file) {
+      toast.info("Open a file to format it.");
+      return;
+    }
+    const res = formatSourceCode(file.content, file.languageId, settingsRef.current.tabSize, settingsRef.current.insertSpaces);
+    if (res.error) {
+      toast.error(`Format failed: ${res.error}`);
+      return;
+    }
+    if (!res.changed) {
+      toast.info(`${file.name} is already formatted`);
+      return;
+    }
+    updateFileContent(res.formatted);
+    recordSnapshot(file.id, file.name, res.formatted, "Formatted");
+    toast.success(`Formatted ${file.name}`);
+  }, [updateFileContent]);
+
+  const handleLaunchStarter = useCallback(
+    (pack: StarterPack) => {
+      const starterFiles = materializeStarterFiles(pack);
+      const first = starterFiles[0];
+      loadedProjectIdRef.current = null;
+      setCloudProject(null);
+      syncProjectParam(null);
+      commitWorkspace({
+        files: starterFiles,
+        folders: foldersOf(starterFiles),
+        activeFileId: first?.id ?? "",
+        openTabIds: first ? [first.id] : [],
+      });
+      setProjectName(pack.title);
+      projectNameRef.current = pack.title;
+      setHasUnsavedChanges(true);
+      setTerminalExternalLines([]);
+      clearWorkspace();
+      githubRef.current?.forget(SCRATCH_PROJECT_KEY);
+      toast.success(`Loaded "${pack.title}"`);
+    },
+    [commitWorkspace, setCloudProject, syncProjectParam],
+  );
+
+  const handleRunLocalJs = useCallback(() => {
+    const file = wsRef.current.files.find((f) => f.id === wsRef.current.activeFileId);
+    if (!file) return;
+    if (file.languageId !== "javascript") {
+      toast.info("Instant browser execution runs JavaScript files locally.");
+      return;
+    }
+    revealTerminal();
+    const res = runJavaScriptLocally(file.content);
+    setTerminalExternalLines([
+      { text: `$ node --instant ${file.name}`, type: "prompt" },
+      ...runResultToLines(res),
+    ]);
+  }, [revealTerminal]);
+
+  const toggleSplit = useCallback(() => {
+    setSplitOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        const other = wsRef.current.files.find((f) => f.id !== wsRef.current.activeFileId) ?? wsRef.current.files[0];
+        if (other) setSplitFileId(other.id);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleZen = useCallback(() => {
+    setZenMode((z) => !z);
+  }, []);
+
   const handleClearOutput = useCallback(() => {
     setTerminalExternalLines([{ text: "Terminal cleared.", type: "info" }]);
   }, []);
@@ -1249,7 +1355,9 @@ const Index = () => {
         if (key === "," && !e.shiftKey) action = () => openSettings();
         else if (key === "b" && !e.shiftKey) action = toggleSidebar;
         else if (key === "j" && !e.shiftKey) action = toggleTerminal;
+        else if (key === "\\" && !e.shiftKey) action = toggleSplit;
       }
+      if (!action && e.shiftKey && e.altKey && key === "f") action = () => handleFormat();
       if (!action) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1257,7 +1365,7 @@ const Index = () => {
     };
     window.addEventListener("keydown", onKeyCapture, true);
     return () => window.removeEventListener("keydown", onKeyCapture, true);
-  }, [openPalette, openSettings, toggleSidebar, toggleTerminal]);
+  }, [openPalette, openSettings, toggleSidebar, toggleTerminal, toggleSplit, handleFormat]);
 
   // The rest of the global shortcuts. The editor handles its own Ctrl/Cmd+S and +Enter, so these
   // run for focus elsewhere; they stay out of text fields and dialogs.
@@ -1289,6 +1397,12 @@ const Index = () => {
         e.preventDefault();
         if (e.shiftKey) setNewProjectOpen(true);
         else latest.current.requestNewFile();
+      } else if (e.altKey && !ctrl && e.code === "KeyZ") {
+        e.preventDefault();
+        toggleZen();
+      } else if (e.key === "Escape" && zenMode) {
+        e.preventDefault();
+        setZenMode(false);
       } else if (ctrl && e.key === "/") {
         e.preventDefault();
         openSettings("shortcuts");
@@ -1296,7 +1410,7 @@ const Index = () => {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [openSettings]);
+  }, [openSettings, toggleZen, zenMode]);
 
   // Ask before leaving only when leaving would lose work: a cloud project with changes that are
   // not saved yet, a save still in flight, or a scratch workspace the browser refused to store.
@@ -1348,6 +1462,10 @@ const Index = () => {
     const needFile = hasFile ? undefined : "Open a file first";
     const cmds: PaletteCommand[] = [
       { id: "run", group: "Code", label: "Run", shortcut: shortcutFor("run"), keywords: ["execute", "start"], disabledReason: isRunning ? "Running" : needFile, run: () => void latest.current.handleRun() },
+      ...(activeFile?.languageId === "javascript"
+        ? [{ id: "run-local-js", group: "Code", label: "Run locally (Instant JS)", keywords: ["browser", "fast", "eval"], run: handleRunLocalJs }]
+        : []),
+      { id: "format", group: "Code", label: "Format code", shortcut: "Shift+Alt+F", keywords: ["prettier", "indent", "clean"], disabledReason: needFile, run: handleFormat },
       ...(isRunning ? [{ id: "stop", group: "Code", label: "Stop", keywords: ["cancel", "abort", "kill"], run: handleStop }] : []),
       { id: "show-problems", group: "Code", label: "Show problems", keywords: ["errors", "warnings", "issues"], run: showProblems },
       { id: "clear-terminal", group: "Code", label: "Clear terminal", keywords: ["output", "console"], run: handleClearOutput },
@@ -1361,6 +1479,8 @@ const Index = () => {
       { id: "share", group: "Files", label: "Share", keywords: ["link", "publish"], disabledReason: needFile, run: handleShare },
       { id: "toggle-sidebar", group: "View", label: "Toggle sidebar", shortcut: shortcutFor("toggle-sidebar"), keywords: ["explorer", "hide", "show"], run: toggleSidebar },
       { id: "toggle-terminal", group: "View", label: "Toggle terminal", shortcut: shortcutFor("toggle-terminal"), keywords: ["panel", "output", "console"], run: toggleTerminal },
+      { id: "toggle-split", group: "View", label: splitOpen ? "Close split editor" : "Split editor", shortcut: "Ctrl+\\", keywords: ["columns", "side by side"], run: toggleSplit },
+      { id: "toggle-zen", group: "View", label: zenMode ? "Exit zen mode" : "Enter zen mode", shortcut: "Alt+Z", keywords: ["focus", "fullscreen", "distraction"], run: toggleZen },
       { id: "search", group: "View", label: "Search in files", keywords: ["find"], run: () => { setActiveSidebarTab("search"); setSidebarOpen(true); } },
       { id: "timeline", group: "View", label: "Show file history", keywords: ["timeline", "versions", "restore"], run: () => { setActiveSidebarTab("timeline"); setSidebarOpen(true); } },
       { id: "word-wrap", group: "View", label: settings.wordWrap ? "Turn off word wrap" : "Turn on word wrap", keywords: ["wrap", "lines"], run: () => updateEditorSettings({ wordWrap: !settingsRef.current.wordWrap }) },
@@ -1393,12 +1513,24 @@ const Index = () => {
     openSettings,
     toggleSidebar,
     toggleTerminal,
+    toggleSplit,
+    toggleZen,
+    splitOpen,
+    zenMode,
+    activeFile?.languageId,
+    handleFormat,
+    handleRunLocalJs,
     changeFontSize,
     navigate,
   ]);
   const paletteFiles = useMemo(() => files.map((f) => ({ id: f.id, path: f.name })), [files]);
 
-  const showHtmlPreview = activeFile?.languageId === "html" || activeFile?.languageId === "css";
+  const previewKind = previewKindForFile(activeFile);
+  const showHtmlPreview = Boolean(previewKind) && !previewDismissed;
+  const splitFile = useMemo(
+    () => (splitOpen ? files.find((f) => f.id === splitFileId) ?? files.find((f) => f.id !== activeFileId) ?? activeFile : null),
+    [splitOpen, files, splitFileId, activeFileId, activeFile],
+  );
   const projectKey = cloudProjectId ?? "scratch";
 
   const terminal = (
@@ -1415,47 +1547,75 @@ const Index = () => {
         onStop={handleStop}
         onRevealProblem={handleRevealProblem}
         requestTab={panelRequest}
+        persistentStdin={programStdin}
+        onPersistentStdinChange={setProgramStdin}
       />
     </ErrorBoundary>
   );
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-ink">
-      <TopBar
-        activeLanguage={activeLanguage}
-        activeFileName={activeFile?.name || ""}
-        hasActiveFile={!!activeFile}
-        projectName={projectName}
-        onRun={editorRun}
-        onStop={handleStop}
-        onSave={handleSave}
-        onDownload={handleDownload}
-        onShare={handleShare}
-        onNewFile={requestNewFile}
-        onNewProject={() => setNewProjectOpen(true)}
-        onLanguageChange={handleLanguageChange}
-        onRenameProject={(name) => void handleRenameProject(name)}
-        isRunning={isRunning}
-        user={user}
-        profile={profile}
-        isSaving={isSaving}
-        hasUnsavedChanges={hasUnsavedChanges}
-        isCloudProject={!!cloudProjectId}
-        onToggleShortcuts={() => openSettings("shortcuts")}
-      />
-
-      <div className="flex flex-1 overflow-hidden">
-        <ActivityBar
-          activeTab={activeSidebarTab}
-          sidebarOpen={sidebarOpen}
-          onTabChange={handleActivityTabChange}
-          onOpenSettings={() => openSettings()}
-          onOpenGitHub={() => github.setDialogOpen(true)}
+    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-ink">
+      {!zenMode && (
+        <TopBar
+          activeLanguage={activeLanguage}
+          activeFileName={activeFile?.name || ""}
+          hasActiveFile={!!activeFile}
+          projectName={projectName}
+          onRun={editorRun}
+          onStop={handleStop}
+          onSave={handleSave}
+          onDownload={handleDownload}
+          onShare={handleShare}
+          onNewFile={requestNewFile}
+          onNewProject={() => setNewProjectOpen(true)}
+          onLanguageChange={handleLanguageChange}
+          onRenameProject={(name) => void handleRenameProject(name)}
+          isRunning={isRunning}
           user={user}
           profile={profile}
+          isSaving={isSaving}
+          hasUnsavedChanges={hasUnsavedChanges}
+          isCloudProject={!!cloudProjectId}
+          onToggleShortcuts={() => openSettings("shortcuts")}
+          onFormat={handleFormat}
+          onToggleSplit={toggleSplit}
+          splitOpen={splitOpen}
+          onTogglePreview={() => setPreviewDismissed((v) => !v)}
+          previewOpen={showHtmlPreview}
+          onToggleZen={toggleZen}
+          onRunLocalJs={handleRunLocalJs}
+          canRunLocalJs={activeFile?.languageId === "javascript"}
         />
+      )}
 
-        {sidebarOpen && (
+      {zenMode && (
+        <button
+          type="button"
+          onClick={() => setZenMode(false)}
+          className="tactile-btn fixed right-4 top-3 z-50 rounded-md border border-rule bg-raised/95 px-3 py-1.5 text-[12px] font-medium text-foreground shadow-float hover:border-primary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+        >
+          Exit Zen mode (Esc)
+        </button>
+      )}
+
+      <div className="flex flex-1 overflow-hidden">
+        {!zenMode && (
+          <ActivityBar
+            activeTab={activeSidebarTab}
+            sidebarOpen={sidebarOpen}
+            onTabChange={handleActivityTabChange}
+            onOpenSettings={() => openSettings()}
+            onOpenGitHub={() => github.setDialogOpen(true)}
+            onToggleSplit={toggleSplit}
+            splitOpen={splitOpen}
+            onToggleZen={toggleZen}
+            zenMode={zenMode}
+            user={user}
+            profile={profile}
+          />
+        )}
+
+        {!zenMode && sidebarOpen && (
           <ErrorBoundary name="sidebar" resetKeys={[projectKey]}>
             <Sidebar
               files={files}
@@ -1490,6 +1650,7 @@ const Index = () => {
                   onNewFile={requestNewFile}
                   onNewProject={() => setNewProjectOpen(true)}
                   onCreateWithLanguage={handleCreateWithLanguage}
+                  onLaunchStarter={handleLaunchStarter}
                   onUploadFiles={handleUploadFiles}
                 />
               ) : (
@@ -1509,19 +1670,72 @@ const Index = () => {
                       setSidebarOpen(true);
                     }}
                   />
-                  <div className="flex-1 overflow-hidden">
-                    <CodeEditor
-                      language={activeLanguage.monacoId}
-                      value={activeFile.content}
-                      onChange={updateFileContent}
-                      onCursorChange={setCursorPosition}
-                      filePath={activeFile.id}
-                      onRun={editorRun}
-                      onSave={editorSave}
-                      liveFileIds={liveFileIds}
-                      onMarkersChange={setEditorProblems}
-                      revealPosition={revealPosition}
-                    />
+                  <div className="min-h-0 flex-1 overflow-hidden">
+                    <PanelGroup direction="horizontal" className="h-full">
+                      <Panel id="primary-editor" order={1} minSize={30}>
+                        <CodeEditor
+                          language={activeLanguage.monacoId}
+                          value={activeFile.content}
+                          onChange={updateFileContent}
+                          onCursorChange={setCursorPosition}
+                          filePath={activeFile.id}
+                          onRun={editorRun}
+                          onSave={editorSave}
+                          liveFileIds={liveFileIds}
+                          onMarkersChange={setEditorProblems}
+                          revealPosition={revealPosition}
+                        />
+                      </Panel>
+                      {splitOpen && splitFile && (
+                        <>
+                          <PanelResizeHandle className="w-px bg-rule transition-colors duration-150 hover:bg-primary/50" />
+                          <Panel id="secondary-editor" order={2} defaultSize={45} minSize={25}>
+                            <div className="flex h-full flex-col border-l border-rule bg-ink">
+                              <div className="flex h-7 shrink-0 items-center justify-between border-b border-rule bg-panel px-2.5 text-[12px]">
+                                <select
+                                  aria-label="Split editor file"
+                                  value={splitFile.id}
+                                  onChange={(e) => setSplitFileId(e.target.value)}
+                                  className="h-5 rounded bg-ink px-1.5 font-mono text-[11.5px] text-foreground outline-none"
+                                >
+                                  {files.map((f) => (
+                                    <option key={f.id} value={f.id}>
+                                      {f.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => setSplitOpen(false)}
+                                  className="text-[11px] text-muted-foreground hover:text-foreground"
+                                >
+                                  Close
+                                </button>
+                              </div>
+                              <div className="min-h-0 flex-1 overflow-hidden">
+                                <CodeEditor
+                                  language={getLanguageById(splitFile.languageId).monacoId}
+                                  value={splitFile.content}
+                                  onChange={(nextVal) => {
+                                    updateWorkspace((s) => ({
+                                      ...s,
+                                      files: s.files.map((f) =>
+                                        f.id === splitFile.id ? { ...f, content: nextVal, isDirty: true } : f,
+                                      ),
+                                    }));
+                                    markChanged();
+                                  }}
+                                  filePath={`${splitFile.id}-split`}
+                                  onRun={editorRun}
+                                  onSave={editorSave}
+                                  liveFileIds={liveFileIds}
+                                />
+                              </div>
+                            </div>
+                          </Panel>
+                        </>
+                      )}
+                    </PanelGroup>
                   </div>
                 </div>
               )}
@@ -1542,7 +1756,7 @@ const Index = () => {
                   <PanelResizeHandle className="w-px bg-rule transition-colors duration-150 hover:bg-primary/40 data-[resize-handle-state=drag]:bg-primary/60 focus-visible:bg-primary/60 focus-visible:outline-none" />
                   <Panel id="preview" order={2} defaultSize={50} minSize={20}>
                     <ErrorBoundary name="preview" resetKeys={[projectKey, activeFileId]}>
-                      <HtmlPreview code={activeFile?.content ?? ""} />
+                      <HtmlPreview code={activeFile?.content ?? ""} activeFile={activeFile} files={files} />
                     </ErrorBoundary>
                   </Panel>
                 </>
@@ -1552,20 +1766,22 @@ const Index = () => {
         </PanelGroup>
       </div>
 
-      <StatusBar
-        cursorPosition={cursorPosition}
-        tabSize={settings.tabSize}
-        insertSpaces={settings.insertSpaces}
-        languageLabel={activeLanguage.label}
-        isCloudProject={!!cloudProjectId}
-        isSaving={isSaving}
-        hasUnsavedChanges={hasUnsavedChanges}
-        isRunning={isRunning}
-        problems={problemCounts}
-        onProblemsClick={showProblems}
-        onLanguageClick={() => openPalette("languages")}
-        githubStatus={<SyncStatusIndicator sync={github} />}
-      />
+      {!zenMode && (
+        <StatusBar
+          cursorPosition={cursorPosition}
+          tabSize={settings.tabSize}
+          insertSpaces={settings.insertSpaces}
+          languageLabel={activeLanguage.label}
+          isCloudProject={!!cloudProjectId}
+          isSaving={isSaving}
+          hasUnsavedChanges={hasUnsavedChanges}
+          isRunning={isRunning}
+          problems={problemCounts}
+          onProblemsClick={showProblems}
+          onLanguageClick={() => openPalette("languages")}
+          githubStatus={<SyncStatusIndicator sync={github} />}
+        />
+      )}
 
       <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} initialSection={settingsSection} />
 

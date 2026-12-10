@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { languages, getLanguageById, POPULAR_LANGUAGE_IDS } from "@/lib/languages";
+import { STARTER_PACKS, type StarterPack } from "@/lib/starters";
 import { readTextFiles } from "@/lib/fileSystem";
 import { shortcutFor } from "@/components/ide/palette/shortcuts";
 
@@ -11,6 +12,7 @@ interface EditorEmptyStateProps {
   onNewProject: () => void;
   /** Creates an empty file for the chosen language. */
   onCreateWithLanguage: (languageId: string) => void;
+  onLaunchStarter?: (pack: StarterPack) => void;
   onUploadFiles: (files: { name: string; content: string }[]) => void;
 }
 
@@ -19,7 +21,7 @@ const ACCEPTED_EXTENSIONS =
 
 const focus = "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary";
 
-const EditorEmptyState = ({ variant, onNewFile, onNewProject, onCreateWithLanguage, onUploadFiles }: EditorEmptyStateProps) => {
+const EditorEmptyState = ({ variant, onNewFile, onNewProject, onCreateWithLanguage, onLaunchStarter, onUploadFiles }: EditorEmptyStateProps) => {
   const [showAll, setShowAll] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isBlank = variant === "no-files";
@@ -105,6 +107,30 @@ const EditorEmptyState = ({ variant, onNewFile, onNewProject, onCreateWithLangua
             >
               {showAll ? "Show fewer languages" : `Show all ${languages.length} languages`}
             </button>
+          </section>
+        )}
+
+        {isBlank && onLaunchStarter && (
+          <section className="mt-8" aria-labelledby="empty-starters">
+            <h3 id="empty-starters" className="text-[12px] font-semibold text-muted-foreground">
+              Or launch a ready-to-run lab
+            </h3>
+            <div className="mt-2.5 grid max-w-[34rem] grid-cols-1 gap-2 sm:grid-cols-2">
+              {STARTER_PACKS.slice(0, 4).map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  onClick={() => onLaunchStarter(pack)}
+                  className={`card-physics group rounded-md border border-rule bg-panel p-2.5 text-left ${focus}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] font-medium text-foreground">{pack.title}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-primary">{pack.badge}</span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-1 text-[11.5px] text-muted-foreground">{pack.description}</p>
+                </button>
+              ))}
+            </div>
           </section>
         )}
 

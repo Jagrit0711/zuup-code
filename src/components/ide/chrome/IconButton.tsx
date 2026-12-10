@@ -19,8 +19,8 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         type="button"
         aria-label={label}
         className={cn(
-          "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150",
-          "hover:bg-raised hover:text-foreground",
+          "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-[colors,transform] duration-150",
+          "hover:bg-raised hover:text-foreground active:scale-[0.94] motion-reduce:active:scale-100",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary",
           "disabled:pointer-events-none disabled:opacity-40",
           className,

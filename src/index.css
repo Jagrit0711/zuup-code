@@ -42,6 +42,9 @@
     --ring: 345 78% 55%;
 
     --radius: 0.5rem;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 
     /* IDE-specific tokens */
     --editor-bg: var(--ink);
@@ -114,6 +117,30 @@
   .focus-ring:focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 3px;
+  }
+
+  /* Tactile press feedback for interactive controls */
+  .tactile-btn {
+    transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+  .tactile-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .card-physics {
+      transition: transform 220ms var(--ease-spring), border-color 180ms ease, background-color 180ms ease;
+    }
+    .card-physics:hover {
+      transform: translateY(-2px);
+      border-color: hsl(var(--primary) / 0.42);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tactile-btn,
+    .card-physics {
+      transition: none !important;
+      transform: none !important;
+    }
   }
 
 }

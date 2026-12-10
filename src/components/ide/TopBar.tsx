@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Download, Keyboard, Loader2, MoreHorizontal, Play, Share2 } from "lucide-react";
+import { ChevronDown, Columns2, Download, Eye, Keyboard, Loader2, Maximize2, MoreHorizontal, Play, Share2, Wand2, Zap } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { LanguageConfig } from "@/lib/languages";
 import type { Profile } from "@/lib/profile";
+import { LOGO_URL } from "@/content/site";
 import LanguagePicker from "@/components/ide/LanguagePicker";
 import Hint from "@/components/ide/chrome/Hint";
 import IconButton from "@/components/ide/chrome/IconButton";
@@ -40,6 +41,14 @@ interface TopBarProps {
   hasUnsavedChanges?: boolean;
   isCloudProject?: boolean;
   onToggleShortcuts?: () => void;
+  onFormat?: () => void;
+  onToggleSplit?: () => void;
+  splitOpen?: boolean;
+  onTogglePreview?: () => void;
+  previewOpen?: boolean;
+  onToggleZen?: () => void;
+  onRunLocalJs?: () => void;
+  canRunLocalJs?: boolean;
 }
 
 const quietText =
@@ -130,6 +139,14 @@ const TopBar = ({
   hasUnsavedChanges,
   isCloudProject,
   onToggleShortcuts,
+  onFormat,
+  onToggleSplit,
+  splitOpen = false,
+  onTogglePreview,
+  previewOpen = false,
+  onToggleZen,
+  onRunLocalJs,
+  canRunLocalJs = false,
 }: TopBarProps) => {
   const displayName = profile?.display_name || profile?.username || user?.email?.split("@")[0] || "";
   const canStop = isRunning && !!onStop;
@@ -147,9 +164,9 @@ const TopBar = ({
           aria-label={user ? "Zuup Code dashboard" : "Zuup Code home"}
         >
           <img
-            src="https://www.zuup.dev/lovable-uploads/b44b8051-6117-4b37-999d-014c4c33dd13.png"
+            src={LOGO_URL}
             alt=""
-            className="h-5 w-5 rounded-sm"
+            className="h-5 w-5 rounded-sm object-contain transition-transform duration-150 hover:scale-105"
           />
           <span className="hidden font-display text-[15px] font-bold tracking-[-0.02em] text-foreground sm:inline">
             Zuup Code
@@ -224,6 +241,21 @@ const TopBar = ({
             <DropdownMenuItem onSelect={() => onDownload()} disabled={!hasActiveFile} className={menuItem}>
               Download file
             </DropdownMenuItem>
+            {onFormat && (
+              <DropdownMenuItem onSelect={() => onFormat()} disabled={!hasActiveFile} className={menuItem}>
+                Format code
+              </DropdownMenuItem>
+            )}
+            {onToggleSplit && (
+              <DropdownMenuItem onSelect={() => onToggleSplit()} className={menuItem}>
+                {splitOpen ? "Close split editor" : "Split editor"}
+              </DropdownMenuItem>
+            )}
+            {onRunLocalJs && canRunLocalJs && (
+              <DropdownMenuItem onSelect={() => onRunLocalJs()} className={menuItem}>
+                Run locally (Instant JS)
+              </DropdownMenuItem>
+            )}
             {onToggleShortcuts && (
               <DropdownMenuItem onSelect={() => onToggleShortcuts()} className={menuItem}>
                 Keyboard shortcuts
@@ -248,6 +280,36 @@ const TopBar = ({
 
         <span className="mx-1 hidden h-4 w-px bg-rule sm:block" aria-hidden="true" />
 
+        {onFormat && (
+          <IconButton label="Format code" shortcut="Shift+Alt+F" onClick={onFormat} disabled={!hasActiveFile} className="hidden md:inline-flex">
+            <Wand2 size={14} strokeWidth={1.75} />
+          </IconButton>
+        )}
+        {onToggleSplit && (
+          <IconButton
+            label={splitOpen ? "Close split editor" : "Split editor"}
+            shortcut="Ctrl+\\"
+            onClick={onToggleSplit}
+            className={`hidden md:inline-flex ${splitOpen ? "bg-raised text-foreground" : ""}`}
+          >
+            <Columns2 size={14} strokeWidth={1.75} />
+          </IconButton>
+        )}
+        {onTogglePreview && (
+          <IconButton
+            label={previewOpen ? "Hide preview" : "Show preview"}
+            onClick={onTogglePreview}
+            disabled={!hasActiveFile}
+            className={`hidden md:inline-flex ${previewOpen ? "bg-raised text-foreground" : ""}`}
+          >
+            <Eye size={14} strokeWidth={1.75} />
+          </IconButton>
+        )}
+        {onToggleZen && (
+          <IconButton label="Zen mode" shortcut="Alt+Z" onClick={onToggleZen} className="hidden lg:inline-flex">
+            <Maximize2 size={14} strokeWidth={1.75} />
+          </IconButton>
+        )}
         <IconButton label="Download file" shortcut="Ctrl+Shift+S" onClick={onDownload} disabled={!hasActiveFile} className="hidden sm:inline-flex">
           <Download size={15} strokeWidth={1.75} />
         </IconButton>
@@ -257,6 +319,11 @@ const TopBar = ({
         {onToggleShortcuts && (
           <IconButton label="Keyboard shortcuts" shortcut="Ctrl+/" onClick={onToggleShortcuts} className="hidden sm:inline-flex">
             <Keyboard size={15} strokeWidth={1.75} />
+          </IconButton>
+        )}
+        {onRunLocalJs && canRunLocalJs && (
+          <IconButton label="Run JS instantly in browser" onClick={onRunLocalJs} className="hidden sm:inline-flex text-warning hover:text-warning">
+            <Zap size={14} strokeWidth={1.75} />
           </IconButton>
         )}
 
@@ -290,7 +357,7 @@ const TopBar = ({
             onClick={() => (canStop ? onStop?.() : onRun())}
             disabled={!hasActiveFile || (isRunning && !canStop)}
             aria-busy={isRunning}
-            className="ml-1.5 inline-flex h-8 min-w-[72px] items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-panel disabled:pointer-events-none disabled:opacity-50"
+            className="ml-1.5 inline-flex h-8 min-w-[72px] items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-[colors,transform] duration-150 hover:bg-primary/90 active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-panel disabled:pointer-events-none disabled:opacity-50"
           >
             {isRunning ? (
               <Loader2 size={13} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />

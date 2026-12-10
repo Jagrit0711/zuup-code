@@ -4,6 +4,7 @@ import ModalShell from "@/components/ide/settings/ModalShell";
 import { Select } from "@/components/ide/settings/controls";
 import { buttonClass, inputClass } from "@/components/ide/settings/styles";
 import { getLanguageById, getLanguagesByGroup } from "@/lib/languages";
+import { STARTER_PACKS, getStarterPack } from "@/lib/starters";
 import { readTextFiles } from "@/lib/fileSystem";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ interface NewProjectModalProps {
 const ACCEPTED_EXTENSIONS =
   ".py,.js,.mjs,.ts,.jsx,.tsx,.html,.css,.c,.cpp,.h,.hpp,.java,.go,.rs,.rb,.php,.lua,.swift,.kt,.cs,.dart,.r,.sql,.json,.xml,.yaml,.yml,.md,.txt,.csv,.sh,.pl,.scala,.hs,.clj,.ex,.exs,.nim";
 
-type Source = "blank" | "upload";
+type Source = "blank" | "starter" | "upload";
 
 function formatSize(chars: number): string {
   return chars < 1024 ? `${chars} B` : `${(chars / 1024).toFixed(1)} KB`;
@@ -36,6 +37,7 @@ const NewProjectModal = ({ isOpen, onClose, onCreateProject, defaultLanguage = "
   const [description, setDescription] = useState("");
   const [language, setLanguage] = useState(defaultLanguage);
   const [source, setSource] = useState<Source>("blank");
+  const [starterId, setStarterId] = useState<string>(STARTER_PACKS[0].id);
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; content: string }[]>([]);
   const [triedSubmit, setTriedSubmit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -87,11 +89,17 @@ const NewProjectModal = ({ isOpen, onClose, onCreateProject, defaultLanguage = "
       return;
     }
     if (filesMissing) return;
+    const starter = source === "starter" ? getStarterPack(starterId) : undefined;
     onCreateProject({
       name: name.trim(),
       description: description.trim(),
-      language,
-      uploadedFiles: source === "upload" ? uploadedFiles : [],
+      language: starter?.files[0]?.languageId ?? language,
+      uploadedFiles:
+        source === "upload"
+          ? uploadedFiles
+          : starter
+            ? starter.files.map((f) => ({ name: f.name, content: f.content }))
+            : [],
     });
     onClose();
   };
@@ -189,9 +197,40 @@ const NewProjectModal = ({ isOpen, onClose, onCreateProject, defaultLanguage = "
                   One blank <span className="font-mono text-[11px] text-foreground/80">main{selectedLang.extension}</span>, nothing pre-filled.
                 </>,
               )}
+              {radio("starter", "A starter lab pack", "Ready-to-run multi-file projects including 2D physics canvas, Python BFS, C++ fast I/O, and Rust.")}
               {radio("upload", "Files from your computer", "Text files up to 1 MB each. The language is taken from each file name.")}
             </div>
           </fieldset>
+
+          {source === "starter" ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {STARTER_PACKS.map((pack) => {
+                const picked = starterId === pack.id;
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => {
+                      setStarterId(pack.id);
+                      if (!name.trim()) setName(pack.title);
+                    }}
+                    className={cn(
+                      "rounded-md border p-2.5 text-left transition-[colors,transform] duration-150 active:scale-[0.98]",
+                      picked
+                        ? "border-primary bg-primary/10 text-foreground"
+                        : "border-rule bg-ink text-muted-foreground hover:border-white/25 hover:text-foreground",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[12.5px] font-semibold text-foreground">{pack.title}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-primary">{pack.badge}</span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-[11.5px] leading-snug text-muted-foreground">{pack.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
           {source === "upload" ? (
             <div>

@@ -1,8 +1,9 @@
-import { Copy, Search, Square, Trash2, X } from "lucide-react";
+import { Copy, Keyboard, Search, Square, Trash2, X } from "lucide-react";
 import { useState, useRef, useEffect, KeyboardEvent, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { detectNeedsStdin } from "@/lib/languages";
 import { copyToClipboard } from "@/lib/fileSystem";
+import { runJavaScriptLocally } from "@/lib/localJsRunner";
 import { extractProblems, type Problem } from "@/lib/run/problems";
 import type { RunLineType } from "@/lib/run/format";
 import IconButton from "@/components/ide/panel/IconButton";
@@ -54,6 +55,8 @@ interface TerminalProps {
   onRevealProblem?: (problem: Problem) => void;
   /** Switches to `tab` whenever `nonce` changes (e.g. the status bar's Problems item). */
   requestTab?: { tab: PanelTab; nonce: number };
+  persistentStdin?: string;
+  onPersistentStdinChange?: (value: string) => void;
 }
 
 export type PanelTab = "terminal" | "output" | "problems";
@@ -85,10 +88,13 @@ const TerminalPanel = ({
   onStop,
   onRevealProblem,
   requestTab,
+  persistentStdin = "",
+  onPersistentStdinChange,
 }: TerminalProps) => {
   const { settings } = useEditorSettings();
   const bodyStyle = { fontSize: `${settings.terminalFontSize}px` };
   const [panelTab, setPanelTab] = useState<PanelTab>("terminal");
+  const [stdinDrawerOpen, setStdinDrawerOpen] = useState(false);
   const [filterQuery, setFilterQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -328,6 +334,7 @@ const TerminalPanel = ({
         { text: "  whoami                 Current user", type: "output" },
         { text: "  run                    Run the active editor file", type: "output" },
         { text: "  run-input              Run active file with stdin (type inputs, end with EOF)", type: "output" },
+        { text: "  js <expression>        Evaluate JavaScript instantly in browser", type: "output" },
         { text: "  clear / cls            Clear terminal", type: "output" },
         { text: "  history                Show command history", type: "output" },
         { text: "  version                Zuup Code version", type: "output" },
@@ -688,6 +695,19 @@ const TerminalPanel = ({
     }
 
     // Unrecognised command
+    if (cmd === "js") {
+      const expr = trimmed.slice(2).trim();
+      if (!expr) {
+        pushLines({ text: "Usage: js <JavaScript expression or code>", type: "error" }, { text: "", type: "output" });
+        return;
+      }
+      const res = runJavaScriptLocally(expr.includes(";") || expr.includes("console.") ? expr : `return (${expr});`);
+      if (res.stdout) res.stdout.split("\n").forEach((l) => pushLines({ text: l, type: "output" }));
+      if (res.stderr) res.stderr.split("\n").forEach((l) => pushLines({ text: l, type: res.success ? "warning" : "error" }));
+      pushLines({ text: `Executed locally in ${res.durationMs} ms`, type: res.success ? "info" : "error" }, { text: "", type: "output" });
+      return;
+    }
+
     pushLines(
       { text: `zsh: command not found: ${cmd}`, type: "error" },
       { text: `Type 'help' to see available commands.`, type: "info" },
@@ -964,6 +984,24 @@ const TerminalPanel = ({
             </button>
           )}
 
+          {onPersistentStdinChange && (
+            <button
+              type="button"
+              onClick={() => setStdinDrawerOpen((v) => !v)}
+              aria-pressed={stdinDrawerOpen}
+              className={cn(
+                "mr-1 inline-flex h-6 items-center gap-1 rounded-md px-2 text-[11.5px] transition-colors",
+                stdinDrawerOpen || persistentStdin.trim()
+                  ? "bg-raised text-foreground"
+                  : "text-muted-foreground hover:bg-raised hover:text-foreground",
+              )}
+              title="Toggle preset program input (stdin)"
+            >
+              <Keyboard size={12} />
+              <span>Input{persistentStdin.trim() ? " •" : ""}</span>
+            </button>
+          )}
+
           {panelTab !== "problems" &&
             (filterOpen || filterQuery ? (
               <div className="mr-1 flex h-6 items-center gap-1 rounded-md border border-rule bg-ink px-1.5 focus-within:border-primary/60">
@@ -1017,6 +1055,32 @@ const TerminalPanel = ({
           </IconButton>
         </div>
       </div>
+
+      {/* Preset stdin drawer */}
+      {stdinDrawerOpen && onPersistentStdinChange && (
+        <div className="shrink-0 border-b border-rule bg-panel px-3 py-2">
+          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>Preset standard input (passed automatically when you press Run)</span>
+            {persistentStdin && (
+              <button
+                type="button"
+                onClick={() => onPersistentStdinChange("")}
+                className="text-faint hover:text-foreground"
+              >
+                Clear input
+              </button>
+            )}
+          </div>
+          <textarea
+            value={persistentStdin}
+            onChange={(e) => onPersistentStdinChange(e.target.value)}
+            rows={2}
+            spellCheck={false}
+            placeholder="Paste multi-line stdin test cases here..."
+            className="w-full resize-y rounded-md border border-rule bg-ink px-2.5 py-1.5 font-mono text-[12px] text-foreground placeholder:text-faint focus-visible:border-primary/60 focus-visible:outline-none"
+          />
+        </div>
+      )}
 
       {/* Body */}
       {panelTab === "problems" ? (

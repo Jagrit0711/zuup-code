@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type WheelEvent } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { FileTab } from "@/lib/fileSystem";
 
@@ -15,6 +16,7 @@ const baseName = (path: string) => path.split("/").pop() || path;
 const FileTabs = ({ files, activeFileId, onSelectFile, onCloseFile }: FileTabsProps) => {
   const listRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
+  const reduceMotion = useReducedMotion();
 
   // Keep the active tab visible when many tabs overflow the bar.
   useEffect(() => {
@@ -106,7 +108,17 @@ const FileTabs = ({ files, activeFileId, onSelectFile, onCloseFile }: FileTabsPr
                 : "border-b border-b-rule text-muted-foreground hover:bg-ink/50 hover:text-foreground"
             }`}
           >
-            {isActive && <span className="absolute inset-x-0 top-0 h-[2px] bg-primary" aria-hidden="true" />}
+            {isActive &&
+              (reduceMotion ? (
+                <span className="absolute inset-x-0 top-0 h-[2px] bg-primary" aria-hidden="true" />
+              ) : (
+                <motion.span
+                  layoutId="active-file-tab"
+                  transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                  className="absolute inset-x-0 top-0 h-[2px] bg-primary"
+                  aria-hidden="true"
+                />
+              ))}
             <span className="max-w-[180px] truncate">{name}</span>
 
             {/* Dirty dot that becomes the close button on hover or focus. */}

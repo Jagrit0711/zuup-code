@@ -13,6 +13,9 @@ import {
   type SavedProject,
 } from "@/lib/projectStorage";
 import { detectLanguageFromFilename } from "@/lib/languages";
+import { LOGO_URL } from "@/content/site";
+import { STARTER_PACKS } from "@/lib/starters";
+import { buildZip, downloadZip, zipFileName } from "@/components/ide/palette/projectZip";
 import { ProjectTable, type ProjectTableHandle } from "@/components/dashboard/ProjectTable";
 import { AccountSection } from "@/components/dashboard/AccountSection";
 import {
@@ -20,6 +23,8 @@ import {
   DEFAULT_DIRECTION,
   DEFAULT_SORT,
   filterProjects,
+  formatRelativeTime,
+  languageLabel,
   nextSort,
   primaryLanguage,
   sortProjects,
@@ -27,7 +32,6 @@ import {
   type SortState,
 } from "@/components/dashboard/projectList";
 
-const LOGO = "https://www.zuup.dev/lovable-uploads/b44b8051-6117-4b37-999d-014c4c33dd13.png";
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const UNDO_MS = 6000;
 const undoToastId = (projectId: string) => `delete-project-${projectId}`;
@@ -36,9 +40,9 @@ const UPLOAD_ACCEPT =
 const SORT_STORAGE_KEY = "zuup_code_dashboard_sort";
 
 const primaryButton =
-  "inline-flex h-8 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ink motion-reduce:transition-none";
+  "tactile-btn inline-flex h-8 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ink motion-reduce:transition-none";
 const secondaryButton =
-  "inline-flex h-8 items-center rounded-md border border-rule bg-transparent px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
+  "tactile-btn inline-flex h-8 items-center rounded-md border border-rule bg-transparent px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
 const quietButton =
   "inline-flex h-8 items-center rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary motion-reduce:transition-none";
 
@@ -74,6 +78,7 @@ const Dashboard = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -342,7 +347,7 @@ const Dashboard = () => {
             to="/"
             className="flex items-center gap-2 rounded-md text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           >
-            <img src={LOGO} alt="" className="h-5 w-5 rounded-sm" />
+            <img src={LOGO_URL} alt="" className="h-5 w-5 rounded-sm object-contain" />
             Zuup Code
           </Link>
           <nav aria-label="Main" className="flex items-center gap-1 text-[13px]">
@@ -450,21 +455,39 @@ const Dashboard = () => {
                 </kbd>
               )}
             </div>
-            <label className="ml-auto flex items-center gap-2 text-[13px] text-muted-foreground sm:hidden">
-              <span className="sr-only sm:not-sr-only">Sort</span>
-              <select
-                value={sort.key}
-                onChange={(e) => {
-                  const key = e.target.value as SortKey;
-                  setSort({ key, direction: DEFAULT_DIRECTION[key] });
-                }}
-                aria-label="Sort projects"
-                className="h-8 rounded-md border border-rule bg-ink px-2 text-[13px] text-foreground focus-visible:border-primary/60 focus-visible:outline-none"
-              >
-                <option value="edited">Last edited</option>
-                <option value="name">Name</option>
-              </select>
-            </label>
+            <div className="ml-auto flex items-center gap-2">
+              <div className="hidden rounded-md border border-rule bg-panel p-0.5 sm:inline-flex" role="group" aria-label="Project layout">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={`rounded px-2 py-1 text-[12px] transition-colors ${viewMode === "table" ? "bg-raised text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("cards")}
+                  className={`rounded px-2 py-1 text-[12px] transition-colors ${viewMode === "cards" ? "bg-raised text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  Cards
+                </button>
+              </div>
+              <label className="flex items-center gap-2 text-[13px] text-muted-foreground sm:hidden">
+                <span className="sr-only sm:not-sr-only">Sort</span>
+                <select
+                  value={sort.key}
+                  onChange={(e) => {
+                    const key = e.target.value as SortKey;
+                    setSort({ key, direction: DEFAULT_DIRECTION[key] });
+                  }}
+                  aria-label="Sort projects"
+                  className="h-8 rounded-md border border-rule bg-ink px-2 text-[13px] text-foreground focus-visible:border-primary/60 focus-visible:outline-none"
+                >
+                  <option value="edited">Last edited</option>
+                  <option value="name">Name</option>
+                </select>
+              </label>
+            </div>
           </div>
         )}
 
@@ -527,7 +550,7 @@ const Dashboard = () => {
             </div>
           )}
 
-          {ready && rows.length > 0 && (
+          {ready && rows.length > 0 && viewMode === "table" && (
             <ProjectTable
               ref={tableRef}
               rows={rows}
@@ -541,6 +564,89 @@ const Dashboard = () => {
               busyId={busyId}
             />
           )}
+
+          {ready && rows.length > 0 && viewMode === "cards" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {rows.map(({ project }) => (
+                <div
+                  key={project.id}
+                  className="card-physics flex flex-col justify-between rounded-lg border border-rule bg-panel p-4"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openProject(project, false)}
+                        className="truncate text-left text-[15px] font-semibold text-foreground hover:text-primary"
+                      >
+                        {project.name}
+                      </button>
+                      <span className="shrink-0 rounded bg-raised px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                        {languageLabel(project.language)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[12px] text-muted-foreground">
+                      {project.files?.length ?? 0} {(project.files?.length ?? 0) === 1 ? "file" : "files"} · Edited {formatRelativeTime(project.updated_at)}
+                    </p>
+                  </div>
+                  <div className="mt-4 flex items-center gap-2 border-t border-rule pt-3">
+                    <button
+                      type="button"
+                      onClick={() => openProject(project, false)}
+                      className={primaryButton}
+                    >
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const zipName = zipFileName(project.name);
+                        downloadZip(
+                          zipName,
+                          buildZip((project.files || []).map((f) => ({ path: f.name, content: f.content }))),
+                        );
+                        toast.success(`Downloaded ${zipName}`);
+                      }}
+                      className={secondaryButton}
+                    >
+                      ZIP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDuplicate(project)}
+                      className={quietButton}
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <section aria-labelledby="starter-labs-heading" className="mt-12 border-t border-rule pt-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="starter-labs-heading" className="text-[14px] font-semibold text-foreground">
+                Quick-launch starter labs
+              </h2>
+              <span className="text-[12px] text-muted-foreground">Open multi-file playgrounds in the editor</span>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {STARTER_PACKS.slice(0, 4).map((pack) => (
+                <Link
+                  key={pack.id}
+                  to={`/editor?starter=${encodeURIComponent(pack.id)}`}
+                  className="card-physics rounded-lg border border-rule bg-panel p-3.5 transition-colors hover:border-primary/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] font-semibold text-foreground">{pack.title}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-primary">{pack.badge}</span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{pack.description}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {ready && rows.length > 0 && (
             <p className="mt-3 hidden text-[12px] text-faint sm:block">

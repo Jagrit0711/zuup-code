@@ -14,7 +14,7 @@ import IconButton from "@/components/ide/panel/IconButton";
 import { fileGlyph } from "@/components/ide/panel/fileGlyph";
 import { cn } from "@/lib/utils";
 
-const LOGO = "https://www.zuup.dev/lovable-uploads/b44b8051-6117-4b37-999d-014c4c33dd13.png";
+import { LOGO_URL } from "@/content/site";
 
 // Map language IDs to Monaco language IDs
 function getMonacoLang(lang: string): string {
@@ -268,7 +268,7 @@ const ShareView = () => {
     summary?.type === "success" ? "text-success" : summary?.type === "warning" ? "text-warning" : "text-danger";
 
   return (
-    <div className="flex h-screen flex-col bg-ink font-sans text-foreground">
+    <div className="flex h-[100dvh] flex-col bg-ink font-sans text-foreground">
       {/* Header */}
       <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-rule bg-panel px-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -276,7 +276,7 @@ const ShareView = () => {
             to="/"
             className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           >
-            <img src={LOGO} alt="" className="h-5 w-5 rounded" />
+            <img src={LOGO_URL} alt="" className="h-5 w-5 rounded" />
             <span className="text-[13px] font-semibold">Zuup Code</span>
           </Link>
           <span className="text-faint" aria-hidden>

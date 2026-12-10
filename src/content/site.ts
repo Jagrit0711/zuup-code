@@ -13,7 +13,9 @@ export const ORG_NAME = "Zuup";
 export const ORG_LEGAL_NAME = "Zuup (a Zylon Labs initiative)";
 export const FOUNDER_NAME = "Jagrit Sachdev";
 
-export const LOGO_URL = "https://www.zuup.dev/lovable-uploads/b44b8051-6117-4b37-999d-014c4c33dd13.png";
+export const LOGO_URL = "/zuupw.png";
+export const AUTH_ACCOUNT_URL = "https://auth.zuup.dev/account";
+export const SUPPORT_DESK_URL = "https://zuup.raiseaticket.com/#/dashboard";
 
 // One mailbox is used for every contact purpose until dedicated aliases exist.
 // To add privacy@, abuse@, security@, dmca@ later, change only these constants.
@@ -40,7 +42,7 @@ export const ECOSYSTEM_LINKS = {
   zuup: [
     { label: "Our Story", href: "https://zuup.dev/our-story" },
     { label: "Schools", href: "https://zuup.dev/schools" },
-    { label: "Dashboard", href: "https://dashboard.zuup.dev" },
+    { label: "Dashboard", href: "https://dash.zuup.dev" },
   ],
   ecosystem: [
     { label: "Empower", href: "https://zuup.dev/empower" },
