@@ -32,7 +32,13 @@ export const FOOTER_ZUUP_LINKS: SiteLink[] = ECOSYSTEM_LINKS.zuup.filter((l) => 
 export const FOOTER_ECOSYSTEM_LINKS: SiteLink[] = [...ECOSYSTEM_LINKS.ecosystem];
 
 /** Footer column "Legal". Only pages that exist are listed; see PUBLIC_ROUTES in content/site.ts. */
-export const FOOTER_LEGAL_LINKS: SiteLink[] = [{ label: "Contact", href: "/contact" }];
+export const FOOTER_LEGAL_LINKS: SiteLink[] = [
+  { label: "Privacy", href: "/privacy" },
+  { label: "Terms", href: "/terms" },
+  { label: "Cookies", href: "/cookies" },
+  { label: "Legal Hub", href: "/legal" },
+  { label: "Contact", href: "/contact" },
+];
 
 export function isExternalHref(href: string): boolean {
   return /^(https?:)?\/\//.test(href) || href.startsWith("mailto:") || href.startsWith("tel:");

@@ -53,9 +53,8 @@ export const ECOSYSTEM_LINKS = {
   ],
 } as const;
 
-// Public, indexable routes that exist today. Legal pages (privacy, terms, cookies...) are not written
-// yet; add each route here, to App.tsx and to FOOTER_LEGAL_LINKS once its page exists.
-export const PUBLIC_ROUTES = ["/", "/contact"] as const;
+// Public, indexable routes that exist today. Legal pages are now implemented.
+export const PUBLIC_ROUTES = ["/", "/contact", "/legal", "/privacy", "/terms", "/cookies"] as const;
 
 // Footer details (mirrors zuup.dev). COPYRIGHT_YEAR is a constant on purpose: computing it
 // at render time would make prerendered HTML and the hydrated page disagree around New Year.
