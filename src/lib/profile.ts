@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { supabase, ZUUP_AUTH_GATEWAY_URL } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 
 export interface Profile {
@@ -204,6 +204,8 @@ export async function updateProfile(
   updates: { display_name?: string | null; username?: string | null; avatar_url?: string | null }
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const session = (await supabase.auth.getSession()).data.session;
+
     // Update Auth user metadata
     const { error: authErr } = await supabase.auth.updateUser({
       data: {
@@ -213,6 +215,21 @@ export async function updateProfile(
         avatar_url: updates.avatar_url,
       },
     });
+
+    // Keep the selected picture in the shared Zuup avatar record as well as
+    // this app's profile tables. This is what makes one photo follow a user
+    // across Code, Auth, and future Zuup products.
+    if (session?.access_token && updates.avatar_url?.trim()) {
+      await fetch(`${ZUUP_AUTH_GATEWAY_URL}/api/account/photo`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ photo_url: updates.avatar_url.trim(), source: "manual" }),
+      }).catch(() => undefined);
+    }
 
     // Update user_profile_details
     const { error: detailsErr } = await supabase
