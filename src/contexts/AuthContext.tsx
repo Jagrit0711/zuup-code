@@ -65,14 +65,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Ensure a profiles row exists whenever we have a user. Only the newest request may set state,
   // so a slow lookup for an old user cannot overwrite the current profile.
-  const syncProfile = useCallback(async (authUser: User | null) => {
+  const syncProfile = useCallback(async (authUser: User | null, accessToken?: string) => {
     const request = ++profileRequest.current;
     if (!authUser) {
       setProfile(null);
       return;
     }
     try {
+      const token = accessToken || (await supabase.auth.getSession()).data.session?.access_token;
+      const canonicalResponse = token
+        ? await fetch(`${ZUUP_AUTH_GATEWAY_URL}/api/account/photo`, {
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: "include",
+          }).catch(() => null)
+        : null;
+      const canonicalPhoto = canonicalResponse?.ok
+        ? String(((await canonicalResponse.json()) as { photo_url?: string | null }).photo_url || '').trim()
+        : '';
       const p = await ensureProfile(authUser);
+      if (p && canonicalPhoto) p.avatar_url = canonicalPhoto;
       if (request === profileRequest.current) setProfile(p);
     } catch (err) {
       console.warn("Could not load profile:", err);
@@ -116,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(nextUser);
       void syncCanonicalPhoto(next);
       // Token refreshes keep the same user; only look the profile up again when the user changes.
-      if ((nextUser?.id ?? null) !== prevId) void syncProfile(nextUser);
+      if ((nextUser?.id ?? null) !== prevId) void syncProfile(nextUser, next?.access_token);
     },
     [syncCanonicalPhoto, syncProfile]
   );
