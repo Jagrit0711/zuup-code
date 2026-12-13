@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/lib/supabase";
+import { supabase, ZUUP_AUTH_GATEWAY_URL } from "@/lib/supabase";
 import { ensureProfile, type Profile } from "@/lib/profile";
 import { buildZuupLoginUrl, consumeAuthRedirect } from "@/lib/authRedirect";
 import type { User, Session } from "@supabase/supabase-js";
@@ -57,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Refs let stable callbacks see the latest values without re-creating them every render.
   const userRef = useRef<User | null>(user);
   const profileRequest = useRef(0);
+  const photoSyncKey = useRef<string | null>(null);
   const signingOut = useRef(false);
   // Until the URL tokens are consumed, a null INITIAL_SESSION must not end `loading`, or
   // ProtectedRoute would bounce to /login while the SSO session is still being set up.
@@ -78,6 +79,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Keep provider avatars in the shared Zuup photo record. Auth decides whether
+  // an existing manually selected photo should win, so this is safe on refresh.
+  const syncCanonicalPhoto = useCallback(async (next: Session | null) => {
+    const authUser = next?.user;
+    if (!authUser || !next.access_token) return;
+    const metadata = authUser.user_metadata || {};
+    const photoUrl = String(metadata.avatar_url || metadata.picture || metadata.photo_url || '').trim();
+    if (!photoUrl) return;
+    const provider = String(authUser.app_metadata?.provider || metadata.provider || '').toLowerCase();
+    const source = provider === "github" ? "github" : "google";
+    const key = `${authUser.id}:${source}:${photoUrl}`;
+    if (photoSyncKey.current === key) return;
+    photoSyncKey.current = key;
+    try {
+      await fetch(`${ZUUP_AUTH_GATEWAY_URL}/api/account/photo`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${next.access_token}`,
+        },
+        body: JSON.stringify({ photo_url: photoUrl, source }),
+      });
+    } catch {
+      // The local profile still works if the shared avatar service is briefly unavailable.
+    }
+  }, []);
+
   const applySession = useCallback(
     (next: Session | null) => {
       const prevId = userRef.current?.id ?? null;
@@ -85,10 +114,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       userRef.current = nextUser;
       setSession(next);
       setUser(nextUser);
+      void syncCanonicalPhoto(next);
       // Token refreshes keep the same user; only look the profile up again when the user changes.
       if ((nextUser?.id ?? null) !== prevId) void syncProfile(nextUser);
     },
-    [syncProfile]
+    [syncCanonicalPhoto, syncProfile]
   );
 
   useEffect(() => {
