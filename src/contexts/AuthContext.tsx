@@ -72,6 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
+      // Resolve the profile immediately after the callback session is applied. The canonical
+      // photo mirror is best-effort and must never delay the callback route or profile creation.
+      const p = await ensureProfile(authUser);
       const token = accessToken || (await supabase.auth.getSession()).data.session?.access_token;
       const canonicalResponse = token
         ? await fetch(`${ZUUP_AUTH_GATEWAY_URL}/api/account/photo`, {
@@ -82,7 +85,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const canonicalPhoto = canonicalResponse?.ok
         ? String(((await canonicalResponse.json()) as { photo_url?: string | null }).photo_url || '').trim()
         : '';
-      const p = await ensureProfile(authUser);
       if (p && canonicalPhoto) p.avatar_url = canonicalPhoto;
       if (request === profileRequest.current) setProfile(p);
     } catch (err) {

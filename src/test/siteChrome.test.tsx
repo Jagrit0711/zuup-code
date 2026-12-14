@@ -74,9 +74,8 @@ describe("SiteFooter", () => {
     render(inRouter(<SiteFooter />));
     const footer = screen.getByRole("contentinfo");
     expect(footer.querySelector('a[href="/contact"]')).not.toBeNull();
-    // Legal policies are not written yet; linking them would lead to the 404 page.
     for (const href of ["/privacy", "/terms", "/cookies"]) {
-      expect(footer.querySelector(`a[href="${href}"]`), href).toBeNull();
+      expect(footer.querySelector(`a[href="${href}"]`), href).not.toBeNull();
     }
     for (const title of ["Zuup Code", "Zuup", "Ecosystem", "Legal"]) {
       expect(within(footer).getByRole("heading", { name: title })).toBeInTheDocument();

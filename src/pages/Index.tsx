@@ -13,6 +13,7 @@ import FileTabs from "@/components/ide/FileTabs";
 import Breadcrumbs from "@/components/ide/Breadcrumbs";
 import EditorEmptyState from "@/components/ide/EditorEmptyState";
 import SettingsModal, { type SettingsSection } from "@/components/ide/SettingsModal";
+import { SiteLayout } from "@/components/site/SiteLayout";
 import CommandPalette, { type PaletteCommand, type PaletteMode } from "@/components/ide/palette/CommandPalette";
 import { shortcutFor } from "@/components/ide/palette/shortcuts";
 import { buildZip, downloadZip, zipFileName } from "@/components/ide/palette/projectZip";
@@ -1554,7 +1555,8 @@ const Index = () => {
   );
 
   return (
-    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-ink">
+    <SiteLayout variant="default" padTop={false}>
+      <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-ink">
       {!zenMode && (
         <TopBar
           activeLanguage={activeLanguage}
@@ -1831,7 +1833,8 @@ const Index = () => {
           Text size {zoomNotice}px
         </div>
       )}
-    </div>
+      </div>
+    </SiteLayout>
   );
 };
 
