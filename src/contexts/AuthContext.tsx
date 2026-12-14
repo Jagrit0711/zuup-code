@@ -98,9 +98,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const authUser = next?.user;
     if (!authUser || !next.access_token) return;
     const metadata = authUser.user_metadata || {};
-    const photoUrl = String(metadata.avatar_url || metadata.picture || metadata.photo_url || '').trim();
+    const identity = authUser.identities?.find((candidate) => {
+      const provider = String(candidate.provider || '').toLowerCase();
+      return provider === "github" || provider === "google";
+    });
+    const identityData = (identity?.identity_data || {}) as Record<string, unknown>;
+    const photoUrl = String(
+      metadata.avatar_url ||
+        metadata.picture ||
+        metadata.photo_url ||
+        identityData.avatar_url ||
+        identityData.picture ||
+        identityData.photo_url ||
+        '',
+    ).trim();
     if (!photoUrl) return;
-    const provider = String(authUser.app_metadata?.provider || metadata.provider || '').toLowerCase();
+    const provider = String(identity?.provider || authUser.app_metadata?.provider || metadata.provider || '').toLowerCase();
     const source = provider === "github" ? "github" : "google";
     const key = `${authUser.id}:${source}:${photoUrl}`;
     if (photoSyncKey.current === key) return;

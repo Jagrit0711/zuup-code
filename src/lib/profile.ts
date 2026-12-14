@@ -29,7 +29,19 @@ export async function ensureProfile(user: User): Promise<Profile | null> {
     user.email?.split("@")[0] ||
     "User";
 
-  const avatarUrl = user.user_metadata?.avatar_url || null;
+  const identityPhoto = user.identities
+    ?.map((identity) => {
+      const data = (identity.identity_data || {}) as Record<string, unknown>;
+      return String(data.avatar_url || data.picture || data.photo_url || '').trim();
+    })
+    .find(Boolean);
+  const avatarUrl = String(
+    user.user_metadata?.avatar_url ||
+      user.user_metadata?.photo_url ||
+      user.user_metadata?.picture ||
+      identityPhoto ||
+      '',
+  ).trim() || null;
   const username =
     user.user_metadata?.preferred_username ||
     user.user_metadata?.user_name ||
